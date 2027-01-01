@@ -1,51 +1,49 @@
-[![CircleCI](https://circleci.com/gh/dcarley/oauth2-cli.svg?style=svg)](https://circleci.com/gh/dcarley/oauth2-cli)
+# oidc-cli
 
-# oauth2-cli
+Run a small [OpenID Connect](https://openid.net/specs/openid-connect-core-1_0.html)
+(OIDC) client locally to inspect the claims returned by your identity provider.
+The client discovers the provider's OAuth 2.0 endpoints from its issuer URL,
+exchanges the authorization code and verifies the ID token. You see the claims
+in your browser.
 
-This is a small command line utility to get an OAuth access token for
-three-legged flows where you authorize an application to access your
-account, such as [Strava][].
+## Try it with a test client
 
-[Strava]: http://strava.github.io/api/partner/v3/oauth/
+Register a client for the authorization code flow with your OIDC provider.
+Use `http://127.0.0.1:8080/` as its redirect URI, including the trailing slash.
+The root page handles the callback. The legacy `-path` flag has no effect.
 
-It is useful for other command line utilities where you need an access token
-but don't want to host the application on the web.
+Use Go 1.23 or newer. From the root of this checkout, set `OIDC_ISSUER`,
+`OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` in your shell to the issuer URL
+and credentials for your test client, then run
 
-## Usage
+```sh
+go run . \
+  -issuer "$OIDC_ISSUER" \
+  -id "$OIDC_CLIENT_ID" \
+  -secret "$OIDC_CLIENT_SECRET" \
+  -port 8080 \
+  -self http://127.0.0.1:8080/ \
+  -scope openid \
+  -scope profile
+```
 
-Install:
+Open [the client](http://127.0.0.1:8080/) and choose **Login**.
+After signing in at the provider, look for **ID Token Attributes**.
+**Logout** clears the local session and redirects to the provider's logout
+endpoint if discovery advertises one.
 
-    go get -u github.com/dcarley/oauth2-cli
+## Configuration
 
-Create an API application in the service of your choosing and set the
-callback URL to as follows:
+- Pass the issuer URL to `-issuer`. The client discovers the authorization
+  and token endpoints, so you do not need separate endpoint flags.
+- Include `-scope openid` to request an ID token. Repeat `-scope` for each
+  additional scope your provider supports, such as `profile` or `email`.
+- `-port` controls the listening port. `-self` is the exact redirect URI sent
+  to the provider. If you change the port locally, update both flags and the
+  registered redirect URI together.
+- Run from the repository root so the client can find `server/templates`
+  and `server/assets` and write session data under `sessionstore/`.
 
-    http://localhost:8080/oauth/callback
-
-Run with all of the necessary arguments, for example:
-
-    $ oauth2-cli \
-      -id REDACTED \
-      -secret REDACTED \
-      -auth https://www.strava.com/oauth/authorize \
-      -token https://www.strava.com/oauth/token \
-      -scope view_private
-
-    Visit this URL in your browser:
-
-    https://www.strava.com/oauth/authorize?access_type=offline&client_id=REDACTED&redirect_uri=http%3A%2F%2F127.0.0.1%3A8080%2Foauth%2Fcallback&response_type=code&scope=view_private&state=REDACTED
-
-Then follow the instructions in the CLI and subsequently your browser.
-
-## Scopes
-
-Multiple scopes can be given by specifying the argument multiple times:
-
-    -scope read \
-    -scope write \
-
-Some services are lenient with their interpretation of the OAuth
-specification so you will need to specify multiple scopes as a single comma
-separated argument:
-
-    -scope write,view_private
+Use an isolated development environment and disposable test credentials.
+The server listens on all interfaces, and the client secret is passed as a
+command-line argument.
